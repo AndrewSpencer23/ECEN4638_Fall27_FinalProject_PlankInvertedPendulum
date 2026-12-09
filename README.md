@@ -391,4 +391,59 @@ The predictive controller is particularly useful because it accounts for how qui
 
 The directional drift compensation also demonstrates why controlling the angle of an inverted pendulum is not necessarily the same as controlling the entire system. It is possible for the pendulum to remain close to upright while the base continues moving in one direction.
 
-A complete full-state feedback controller
+A complete full-state feedback controller would ideally account for four state variables: the position of the base, the velocity of the base, the angle of the pendulum, and the angular velocity of the pendulum.
+
+My final controller primarily focuses on controlling the angle and angular velocity while using motor command history as an approximation of base movement.
+
+### 3.4 Limitations
+
+Although the project demonstrated active balancing, there are still several limitations to the current design.
+
+- The motors do not have encoders, preventing direct position and velocity feedback.
+- The accelerometer is affected by the linear and rotational acceleration of the pendulum.
+- The predictive angle calculation assumes approximately constant angular acceleration over a short period.
+- The drift compensation algorithm cannot directly determine the actual movement of the base.
+- The PID gains were determined experimentally rather than through a complete mathematical model.
+- The actual control frequency depends on the processing time of the Arduino.
+- The system does not have a guaranteed ability to recover from large disturbances.
+
+The project was primarily evaluated through physical testing rather than through a complete mathematical simulation. Because of this, a quantitative comparison between theoretical, simulated, and experimental performance was not completed.
+
+## 4. Conclusion
+
+For this project, I designed and implemented an inverted pendulum that uses a predictive PID-based controller to actively balance itself. The system combines accelerometer and gyroscope measurements to estimate the angle of the pendulum and uses this information to determine the direction and power of two DC motors.
+
+Throughout the development of the project, I made several improvements to the original controller, including increasing the control frequency, implementing predictive angle control, improving sensor filtering, adding integral windup prevention, and developing a directional drift compensation algorithm.
+
+The final PID gains of 36.0, 5.7, and 0.0 were determined through repeated testing and fine-tuning of the physical device.
+
+Overall, I was able to demonstrate active balancing and apply several of the control systems concepts that we learned throughout the semester. However, maintaining stable balancing for an extended period of time and preventing the base from continuously moving remain challenges with the current hardware.
+
+If I were to continue working on this project, the first improvement I would make would be adding motor encoders. This would allow me to directly measure the position and velocity of the base rather than estimating movement from motor commands.
+
+I would also look into implementing a full-state feedback controller or a linear quadratic regulator (LQR). These control methods would allow the controller to account for the position, velocity, angle, and angular velocity of the system at the same time.
+
+This project gave me a better understanding of the differences between designing a theoretical control system and implementing one on an actual physical device. It also demonstrated the importance of sensor accuracy, real-time processing, feedback, and experimental tuning when designing a control system.
+
+## 5. References
+
+[1] K. Ogata, *Modern Control Engineering*, 5th ed. Prentice Hall, 2010.
+
+[2] University of Michigan, Control Tutorials for MATLAB and Simulink, "Inverted Pendulum: System Modeling."  
+https://ctms.engin.umich.edu/CTMS/index.php?example=InvertedPendulum&section=SystemModeling
+
+[3] InvenSense, *MPU-6000 and MPU-6050 Product Specification*.
+
+[4] Adafruit, "Adafruit MPU6050 Arduino Library."  
+https://github.com/adafruit/Adafruit_MPU6050
+
+[5] Arduino, "analogWrite() Reference."  
+https://docs.arduino.cc/language-reference/en/functions/analog-io/analogWrite/
+
+[6] SparkFun Electronics, "Monster Moto Shield."  
+https://www.sparkfun.com/products/10182
+
+[7] Arduino, "Wire Library."  
+https://docs.arduino.cc/language-reference/en/functions/communication/wire/
+
+[8] OpenAI, ChatGPT, assistance with Arduino controller development, debugging, and project documentation, December 2026.
