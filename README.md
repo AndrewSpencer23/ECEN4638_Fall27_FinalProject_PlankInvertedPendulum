@@ -46,7 +46,8 @@ The final design also includes a directional drift compensation algorithm to hel
 
 **Figure 1: Control System Block Diagram**
 
-[Insert control system block diagram here]
+<img width="656" height="172" alt="BlockDiagram" src="https://github.com/user-attachments/assets/36a87f76-1366-46e6-b233-dc7de2aaaa20" />
+
 
 ### 2.2 Hardware
 
@@ -85,11 +86,13 @@ The MPU6050 uses an I2C address of `0x68`, and the I2C communication frequency i
 
 **Figure 2: Circuit Diagram**
 
-[Insert circuit diagram here]
+<img width="630" height="489" alt="MPU to Arduino" src="https://github.com/user-attachments/assets/8ab6afa7-fe53-4393-bd17-c1b0fbb9adcd" />
+
 
 **Figure 3: Completed Inverted Pendulum**
 
-[Insert picture of completed project here]
+<img width="735" height="968" alt="PlankV2" src="https://github.com/user-attachments/assets/d11c43ad-c120-4762-bdb0-383c1e265aae" />
+
 
 ### 2.3 Software Design
 
@@ -358,14 +361,6 @@ The final controller was designed to operate at approximately 450 Hz and uses th
 | Motor friction compensation | Fixed minimum PWM | Smooth compensation |
 
 The final target control frequency is 4.5 times higher than the initial controller frequency. This reduces the intended time between motor corrections by approximately 77.8%.
-
-**Figure 4: Pendulum Angle During Testing**
-
-[Insert serial plot or experimental data here]
-
-**Figure 5: Motor PWM and Drift Compensation During Testing**
-
-[Insert serial plot or experimental data here]
 
 ### 3.2 Technical Challenges
 
