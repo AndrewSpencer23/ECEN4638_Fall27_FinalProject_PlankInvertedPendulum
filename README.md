@@ -1,8 +1,8 @@
 # ECEN4638_Fall27_FinalProject_PlankInvertedPendulum
+
 Second iteration of "Plank" the inverted pendulum by Andrew Spencer | Fall 2027
 
-**Author:** Andrew Spencer  
-**GitHub Repository:** [Insert GitHub repository link]
+**Author:** Andrew Spencer
 
 ## 1. Introduction
 
@@ -22,7 +22,7 @@ The main objectives of this project were to:
 - Implement a real-time PID-based control system.
 - Determine the pendulum's angle using accelerometer and gyroscope measurements.
 - Predict the direction and speed at which the pendulum is falling.
-- Achieve a control loop frequency of approximately 450 Hz.
+- Achieve a target control loop frequency of approximately 450 Hz.
 - Reduce oscillations and excessive movement in one direction.
 - Fine-tune the controller through physical testing.
 
@@ -30,37 +30,7 @@ The main objectives of this project were to:
 
 The inverted pendulum is a common example of an unstable control system. Unlike a normal pendulum, its desired equilibrium point is located above its pivot point. Gravity causes the pendulum to move away from this equilibrium whenever it experiences a disturbance.
 
-For a simplified inverted pendulum with a moving base, the angular motion can be approximated by:
-
-\[
-ml^2\ddot{\theta}=mgl\sin(\theta)-ml\ddot{x}\cos(\theta)
-\]
-
-Where:
-
-- \(m\) is the mass of the pendulum.
-- \(l\) is the distance from the pivot to the center of mass.
-- \(g\) is gravitational acceleration.
-- \(\theta\) is the pendulum angle.
-- \(\ddot{x}\) is the acceleration of the base.
-
-Using the small-angle approximation near the upright position:
-
-\[
-\sin(\theta)\approx\theta
-\]
-
-\[
-\cos(\theta)\approx1
-\]
-
-The equation becomes:
-
-\[
-\ddot{\theta}\approx\frac{g}{l}\theta-\frac{\ddot{x}}{l}
-\]
-
-This equation helps explain why moving the base in the direction that the pendulum is falling can bring the system back toward equilibrium.
+The mathematical model of an inverted pendulum relates its angular acceleration to gravity, the length of the pendulum, its current angle, and the acceleration of its base. Using the small-angle approximation, this model can be simplified near the upright position. The basic idea is that moving the base in the direction that the pendulum is falling can help bring it back toward equilibrium.
 
 Rather than developing a complete mathematical model of every physical component, I decided to implement a PID-based controller and experimentally tune the system based on its actual behavior.
 
@@ -92,9 +62,9 @@ The hardware used for this project consisted of the following components:
 | Pendulum structure | Physical system being controlled |
 | Wheels and chassis | Allow the base to move horizontally |
 
-The MPU6050 was placed at the top of the pendulum and communicates with the Arduino through I2C. The sensor provides acceleration measurements along three axes as well as angular velocity measurements.
+The MPU6050 was placed at the top of the pendulum and communicates with the Arduino through I2C. The sensor provides acceleration and angular velocity measurements along three axes.
 
-The Monster Moto Shield receives digital direction signals and PWM signals from the Arduino. This allows the controller to independently determine the direction and power applied to the motors.
+The Monster Moto Shield receives digital direction signals and PWM signals from the Arduino. This allows the controller to determine the direction and power applied to the motors.
 
 Both motors receive the same signed control command so that the base can move forward and backward to balance the pendulum.
 
@@ -138,23 +108,17 @@ The main software functions include:
 - PWM motor control
 - Serial telemetry and safety protection
 
-The final program was designed to execute its control loop at approximately 450 Hz. This gives the controller a target update period of:
+The final program was designed to execute its control loop at approximately 450 Hz. This gives the controller a target update period of 2.22 milliseconds between each motor correction.
 
-\[
-T_s=\frac{1}{450}=2.22\text{ ms}
-\]
+I increased the control frequency throughout the development of the project because the pendulum could become unstable very quickly. Reducing the time between measurements and motor corrections allows the system to respond to changes in the angle more frequently.
 
-This allows the controller to make approximately 450 motor corrections per second, assuming the Arduino can complete the required calculations within the specified period.
-
-I increased the control frequency throughout the development of the project because the pendulum could become unstable very quickly. Reducing the time between measurements and motor corrections helped reduce the amount of time the system spent reacting to outdated information.
+The program uses the Arduino's `micros()` function rather than a fixed delay to control the timing of the loop. This allows the program to perform its calculations and update the motors without introducing unnecessary delays.
 
 ### 2.4 IMU Calibration
 
 When the program first starts, the pendulum must be held upright and stationary. The Arduino collects 400 measurements from the MPU6050 and calculates the average accelerometer angle and gyroscope offset.
 
-The average gyroscope offset is subtracted from future gyroscope measurements to reduce the effect of sensor bias.
-
-The initial accelerometer angle is also stored as an offset so that the position used during calibration becomes the reference angle of zero degrees.
+The average gyroscope offset is subtracted from future gyroscope measurements to reduce the effect of sensor bias. The initial accelerometer angle is also stored as an offset so that the position used during calibration becomes the reference angle of zero degrees.
 
 This calibration process is important because even a small error in the reference angle can cause the motors to continuously drive in one direction.
 
@@ -162,73 +126,35 @@ This calibration process is important because even a small error in the referenc
 
 One of the main challenges of this project was accurately determining the angle of the pendulum while it was moving.
 
-The accelerometer angle is calculated using:
-
-\[
-\theta_{acc}=
-\tan^{-1}\left(
-\frac{-a_x}{\sqrt{a_y^2+a_z^2}}
-\right)
-\]
-
-The gyroscope provides angular velocity, which can be integrated over time to estimate the angle:
-
-\[
-\theta_{gyro}[k]=\theta[k-1]+\omega[k]\Delta t
-\]
+To calculate the angle from the accelerometer, I used an inverse tangent calculation involving the acceleration measurements along the X, Y, and Z axes. The gyroscope provides angular velocity, which can be multiplied by the elapsed time and added to the previous angle to estimate the current angle.
 
 Both sensors have their own advantages and disadvantages. The accelerometer provides a reference to gravity but is affected by the acceleration of the motors. The gyroscope responds well to rapid angular movement but can drift over time due to measurement errors.
 
-To account for these issues, I implemented a complementary filter that combines the two measurements:
+To account for these issues, I implemented a complementary filter that combines the two measurements. The filter relies mostly on the gyroscope for rapid changes in angle while gradually using the accelerometer to correct long-term drift.
 
-\[
-\theta[k]=\alpha
-\left(\theta[k-1]+\omega[k]\Delta t\right)
-+(1-\alpha)\theta_{acc}[k]
-\]
+The final program also adjusts how much it trusts the accelerometer based on the magnitude of the measured acceleration. This is calculated using the square root of the sum of the squared acceleration measurements along all three axes.
 
-The final program also adjusts how much it trusts the accelerometer based on the magnitude of the measured acceleration.
-
-\[
-a_{mag}=\sqrt{a_x^2+a_y^2+a_z^2}
-\]
-
-When the measured acceleration magnitude differs significantly from gravitational acceleration, the controller reduces the influence of the accelerometer.
-
-This is useful because the acceleration caused by the motors can otherwise be incorrectly interpreted as a change in the angle of the pendulum. However, this method does not completely eliminate acceleration-related measurement errors.
+When the measured acceleration magnitude differs significantly from gravitational acceleration, the controller reduces the influence of the accelerometer. This helps reduce the effect that motor acceleration has on the estimated angle, although it does not completely eliminate the problem.
 
 ### 2.6 PID Controller
 
 The main control strategy used in this project was based on a proportional-integral-derivative controller.
 
-The standard PID control equation is:
+A standard PID controller calculates its output by combining three terms. The proportional term multiplies the current error by a gain, the integral term accumulates error over time, and the derivative term responds to how quickly the error is changing.
 
-\[
-u(t)=K_pe(t)+K_i\int e(t)dt+
-K_d\frac{de(t)}{dt}
-\]
-
-Where:
-
-- \(u(t)\) is the motor control output.
-- \(e(t)\) is the difference between the desired and measured angle.
-- \(K_p\) is the proportional gain.
-- \(K_i\) is the integral gain.
-- \(K_d\) is the derivative gain.
-
-The proportional term determines how strongly the motors respond to an error in the angle. The integral term helps correct small errors that remain over time, and the derivative term responds to the rate at which the error is changing.
+For this project, the error is based on the difference between the desired upright position and the estimated angle of the pendulum.
 
 The final PID gains that I selected were:
 
 | Gain | Final Value |
 |---|---:|
-| Proportional, \(K_p\) | 36.0 |
-| Integral, \(K_i\) | 5.7 |
-| Derivative, \(K_d\) | 0.0 |
+| Proportional (Kp) | 36.0 |
+| Integral (Ki) | 5.7 |
+| Derivative (Kd) | 0.0 |
 
 I determined these values by repeatedly testing the physical pendulum and fine-tuning the gains based on how the system responded. Increasing the proportional gain made the corrections stronger, while the integral gain helped compensate for smaller persistent errors.
 
-Although the final derivative gain was set to zero, the controller still uses angular velocity and angular acceleration through its predictive angle calculations. This provides a form of derivative-like feedback without requiring a separate derivative term in the PID controller.
+Although my final derivative gain was set to zero, the controller still uses angular velocity and angular acceleration through its predictive angle calculations. This provides a form of derivative-like feedback without requiring a separate derivative term in the PID controller.
 
 ### 2.7 Predictive Angle Control
 
@@ -236,87 +162,31 @@ One of the problems I encountered during testing was that the motors would somet
 
 To improve this, I implemented a predictive angle calculation using the current angle, angular velocity, and angular acceleration.
 
-Angular acceleration is calculated from the change in angular velocity:
+Angular acceleration is calculated by taking the difference between consecutive filtered gyroscope measurements and dividing by the elapsed time. This value is then filtered to reduce the effects of sensor noise.
 
-\[
-\ddot{\theta}[k]=
-\frac{\omega[k]-\omega[k-1]}{\Delta t}
-\]
+To predict the future angle, I used a second-order Taylor polynomial. This calculation takes the current angle and adds the expected change in angle based on both angular velocity and angular acceleration.
 
-The predicted angle is then calculated using the second-order Taylor polynomial:
+The prediction time used in the final program was 25 milliseconds. The predicted change in angle is limited to six degrees to prevent excessive corrections caused by sudden changes or noisy sensor measurements.
 
-\[
-\theta_{pred}=
-\theta+\dot{\theta}T+
-\frac{1}{2}\ddot{\theta}T^2
-\]
+Instead of using only the current angle error for the proportional term, the final controller uses the predicted angle error. For example, if the pendulum is currently tilted by two degrees and falling quickly, the controller might respond as if it were already tilted by four degrees.
 
-The prediction time used in the final program was:
+This allows the motors to start correcting before the pendulum reaches a larger angle.
 
-\[
-T=0.025\text{ s}
-\]
+Since the proportional gain is multiplied by a predicted angle that already contains angular velocity, the controller effectively includes angular velocity feedback. With my final proportional gain of 36 and prediction time of 25 milliseconds, the effective angular velocity gain is approximately 0.9 before prediction limiting.
 
-This means that the controller estimates where the pendulum will be approximately 25 milliseconds into the future.
-
-The predicted change in angle is limited to six degrees to prevent excessive corrections caused by sudden changes or noisy sensor measurements.
-
-Instead of using only the current angle error for the proportional term, the final controller uses the predicted angle error:
-
-\[
-e_{pred}=\theta_{ref}-\theta_{pred}
-\]
-
-\[
-P=K_pe_{pred}
-\]
-
-This allows the motors to start correcting based on how quickly the pendulum is falling rather than waiting for the actual angle to become larger.
-
-For example, if the pendulum is currently tilted by two degrees and falling at 80 degrees per second, with an angular acceleration of 300 degrees per second squared:
-
-\[
-\theta_{pred}=
-2+80(0.025)+
-\frac{1}{2}(300)(0.025)^2
-\]
-
-\[
-\theta_{pred}=4.094^\circ
-\]
-
-The controller would respond to an estimated angle of approximately 4.09 degrees instead of only two degrees.
-
-This was one of the main design choices used to improve the responsiveness of the system.
+This is one of the reasons why the controller can still respond to changes in angular velocity even though my derivative gain is zero.
 
 ### 2.8 Accelerometer Jerk and Stability Detection
 
 Another idea I implemented was monitoring how quickly the accelerometer measurements were changing. When the pendulum is relatively stable, I would expect these measurements to change less than when it is falling or experiencing large motor corrections.
 
-The rate of change of acceleration is known as jerk.
-
-\[
-j_x=\frac{a_x[k]-a_x[k-1]}{\Delta t}
-\]
-
-The same calculation is performed for the Y and Z axes. The magnitude is then calculated using:
-
-\[
-j=\sqrt{j_x^2+j_y^2+j_z^2}
-\]
+The rate of change of acceleration is known as jerk. To calculate jerk, the program takes the difference between consecutive acceleration measurements and divides by the elapsed time. This calculation is performed for all three accelerometer axes, and the results are combined into a single magnitude.
 
 Since taking the derivative of a sensor measurement can amplify noise, the calculated jerk is passed through a low-pass filter.
 
-The program uses jerk, angular velocity, and angular acceleration to calculate a general stability indicator.
+The program also combines jerk, angular velocity, and angular acceleration into a general stability indicator. A smaller stability value generally indicates that the pendulum is experiencing less movement.
 
-\[
-S=|\dot{\theta}|+
-0.02|\ddot{\theta}|+0.1j
-\]
-
-A smaller stability value generally indicates that the pendulum is experiencing less movement.
-
-Originally, I also experimented with automatically adjusting the balance point based on these measurements. However, I disabled automatic balance point adjustment in the final version to prevent it from interfering with the directional drift compensation.
+Originally, I experimented with automatically adjusting the balance point based on these measurements. However, I disabled automatic balance point adjustment in the final version to prevent it from interfering with the directional drift compensation.
 
 Although jerk is still calculated and monitored in the final program, it does not directly control the motor output. A small jerk measurement does not necessarily mean that the pendulum is perfectly balanced.
 
@@ -328,14 +198,7 @@ Since the motors do not have encoders, I could not directly measure the velocity
 
 If the motor output remains above a specified threshold in the same direction for more than 0.3 seconds, the controller gradually introduces an opposing correction.
 
-The magnitude of this correction is calculated using:
-
-\[
-u_{drift}=
-K_{drift}(t_{direction}-t_{start})
-\]
-
-The correction is applied in the opposite direction of the sustained motor command and is limited to prevent it from overpowering the primary controller.
+The magnitude of this correction is calculated by multiplying the amount of time spent driving past the initial threshold by a drift compensation gain. The correction is then limited and filtered so that it does not cause a sudden reversal of the motors.
 
 The final drift compensation parameters were:
 
@@ -351,7 +214,7 @@ The final drift compensation parameters were:
 
 The opposing correction is also reduced as the pendulum's predicted angle error or angular velocity increases.
 
-This ensures that the main balancing controller has priority when the pendulum is actively falling. Immediately reversing the motors during a fall could make the system even more unstable.
+The reason for doing this is to give the main balancing controller priority when the pendulum is actively falling. Immediately reversing the motors during a fall could make the system even more unstable.
 
 The drift compensation acts as an approximate secondary feedback system. It is not actual velocity feedback because it monitors motor commands rather than measuring the movement of the base.
 
@@ -361,17 +224,7 @@ Another issue that can occur with a PID controller is integral windup. This happ
 
 To reduce this issue, I limited the integral contribution to a maximum magnitude of 35 PWM units.
 
-The final program also gradually reduces the accumulated integral term using:
-
-\[
-I[k]=I[k-1](1-\lambda\Delta t)
-\]
-
-Where the integral decay constant is:
-
-\[
-\lambda=1.5
-\]
+The final program also uses an integral decay function that gradually reduces the accumulated integral error over time. This is done by multiplying the previous integral value by a decay factor based on the elapsed time and a decay constant of 1.5.
 
 The integral term is only allowed to accumulate when the pendulum is relatively close to its desired angle, its angular velocity is low, and the motors have not been driving in the same direction for an extended period.
 
@@ -379,24 +232,17 @@ This helps prevent previous errors from continuing to influence the motor output
 
 ### 2.11 Motor Control
 
-The final motor output is determined by combining the predictive PID controller with the directional drift compensation.
-
-\[
-u=P+I+D+u_{drift,active}
-\]
+The final motor output is determined by adding together the proportional, integral, derivative, and active drift compensation terms.
 
 The output is limited to a range of -255 to 255. The sign determines the direction of the motors, while the magnitude determines the PWM duty cycle.
 
-Another issue with the motors is that a small PWM signal may not provide enough torque to overcome friction. To account for this, I implemented a smooth friction compensation function:
+Another issue with the motors is that a small PWM signal may not provide enough torque to overcome friction. To account for this, I implemented a smooth friction compensation function.
 
-\[
-PWM_{comp}=
-25\frac{|u|}{|u|+10}
-\]
-
-This compensation is added to the magnitude of the motor command before applying the final PWM limit.
+This function adds additional PWM based on the magnitude of the requested motor output. The amount of additional PWM gradually increases toward a maximum of 25.
 
 Rather than immediately jumping to a fixed minimum PWM value, this function gradually increases the compensation as the requested motor power increases. The goal is to provide smoother corrections near the balance point while still allowing the motors to provide full power when necessary.
+
+The program also removes the PWM signal before switching motor direction to reduce abrupt transitions.
 
 ### 2.12 Safety Features
 
@@ -406,8 +252,8 @@ The motors are disabled if:
 
 - The estimated pendulum angle exceeds 35 degrees.
 - The control loop experiences a delay greater than 20 milliseconds.
-- Invalid sensor or calculated values are detected.
-- A detected I2C communication timeout occurs.
+- Invalid calculated sensor values are detected.
+- A supported I2C communication timeout is detected.
 - The character `s` is received through the serial monitor.
 
 Once a safety condition is triggered, the motors remain disabled until the Arduino is reset.
@@ -430,6 +276,7 @@ Once a safety condition is triggered, the motors remain disabled until the Ardui
 | Maximum predicted angle change | 6° |
 | Maximum PWM | 255 |
 | Integral limit | ±35 |
+| Integral decay constant | 1.5 |
 | Maximum drift correction | 65 PWM |
 | Fall protection angle | 35° |
 | Serial baud rate | 250000 |
@@ -469,6 +316,24 @@ To reproduce this project:
 10. Perform balancing tests in a clear area with an accessible motor power cutoff.
 
 The final gains used in my project may not work exactly the same on another pendulum because differences in weight distribution, motor torque, friction, and physical dimensions will affect the dynamics of the system.
+
+The serial telemetry uses scaled integer values to reduce the processing time required to print measurements. The following table explains how to interpret the data.
+
+| Column | Measurement | Conversion |
+|---:|---|---|
+| 1 | X acceleration | Divide by 100 |
+| 2 | Y acceleration | Divide by 100 |
+| 3 | Z acceleration | Divide by 100 |
+| 4 | Current angle | Divide by 100 |
+| 5 | Predicted angle | Divide by 100 |
+| 6 | Balance point | Divide by 100 |
+| 7 | Angular velocity | Divide by 10 |
+| 8 | Jerk | Divide by 10 |
+| 9 | Motor PWM | No conversion |
+| 10 | Drift correction | No conversion |
+| 11 | Direction time | Divide by 100 |
+| 12 | Control frequency | No conversion |
+| 13 | Controller enabled | 1 = Enabled, 0 = Disabled |
 
 ## 3. Results and Discussion
 
@@ -526,71 +391,4 @@ The predictive controller is particularly useful because it accounts for how qui
 
 The directional drift compensation also demonstrates why controlling the angle of an inverted pendulum is not necessarily the same as controlling the entire system. It is possible for the pendulum to remain close to upright while the base continues moving in one direction.
 
-A complete control system would ideally account for four state variables:
-
-\[
-\mathbf{x}=
-\begin{bmatrix}
-x\\
-\dot{x}\\
-\theta\\
-\dot{\theta}
-\end{bmatrix}
-\]
-
-These represent the position, velocity, angle, and angular velocity of the system.
-
-My final controller primarily focuses on controlling the angle and angular velocity while using motor command history as an approximation of base movement.
-
-### 3.4 Limitations
-
-Although the project demonstrated active balancing, there are still several limitations to the current design.
-
-- The motors do not have encoders, preventing direct position and velocity feedback.
-- The accelerometer is affected by the linear and rotational acceleration of the pendulum.
-- The predictive angle calculation assumes approximately constant angular acceleration over a short period.
-- The drift compensation algorithm cannot directly determine the actual movement of the base.
-- The PID gains were determined experimentally rather than through a complete mathematical model.
-- The actual control frequency depends on the processing time of the Arduino.
-- The system does not have a guaranteed ability to recover from large disturbances.
-
-The project was primarily evaluated through physical testing rather than through a complete mathematical simulation. Because of this, a quantitative comparison between theoretical, simulated, and experimental performance was not completed.
-
-## 4. Conclusion
-
-For this project, I designed and implemented an inverted pendulum that uses a predictive PID-based controller to actively balance itself. The system combines accelerometer and gyroscope measurements to estimate the angle of the pendulum and uses this information to determine the direction and power of two DC motors.
-
-Throughout the development of the project, I made several improvements to the original controller, including increasing the control frequency, implementing predictive angle control, improving sensor filtering, adding integral windup prevention, and developing a directional drift compensation algorithm.
-
-The final PID gains of 36.0, 5.7, and 0.0 were determined through repeated testing and fine-tuning of the physical device.
-
-Overall, I was able to demonstrate active balancing and apply several of the control systems concepts that we learned throughout the semester. However, maintaining stable balancing for an extended period of time and preventing the base from continuously moving remain challenges with the current hardware.
-
-If I were to continue working on this project, the first improvement I would make would be adding motor encoders. This would allow me to directly measure the position and velocity of the base rather than estimating movement from motor commands.
-
-I would also look into implementing a full-state feedback controller or a linear quadratic regulator (LQR). These control methods would allow the controller to account for the position, velocity, angle, and angular velocity of the system at the same time.
-
-This project gave me a better understanding of the differences between designing a theoretical control system and implementing one on an actual physical device. It also demonstrated the importance of sensor accuracy, real-time processing, feedback, and experimental tuning when designing a control system.
-
-## 5. References
-
-[1] K. Ogata, *Modern Control Engineering*, 5th ed. Prentice Hall, 2010.
-
-[2] University of Michigan, Control Tutorials for MATLAB and Simulink, “Inverted Pendulum: System Modeling.”  
-https://ctms.engin.umich.edu/CTMS/index.php?example=InvertedPendulum&section=SystemModeling
-
-[3] InvenSense, *MPU-6000 and MPU-6050 Product Specification*.
-
-[4] Adafruit, “Adafruit MPU6050 Arduino Library.”  
-https://github.com/adafruit/Adafruit_MPU6050
-
-[5] Arduino, “analogWrite() Reference.”  
-https://docs.arduino.cc/language-reference/en/functions/analog-io/analogWrite/
-
-[6] SparkFun Electronics, “Monster Moto Shield.”  
-https://www.sparkfun.com/products/10182
-
-[7] Arduino, “Wire Library.”  
-https://docs.arduino.cc/language-reference/en/functions/communication/wire/
-
-[8] OpenAI, ChatGPT, assistance with Arduino controller development, debugging, and project documentation, December 2026.
+A complete full-state feedback controller
