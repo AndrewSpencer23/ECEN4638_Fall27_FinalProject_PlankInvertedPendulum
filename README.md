@@ -93,6 +93,7 @@ The MPU6050 uses an I2C address of `0x68`, and the I2C communication frequency i
 
 <img width="735" height="968" alt="PlankV2" src="https://github.com/user-attachments/assets/d11c43ad-c120-4762-bdb0-383c1e265aae" />
 
+I added metal supports at the top of the pendulum to help protect the electronics and other components from damage when the system falls over. These supports also helped improve the weight distribution by allowing me to adjust the center of gravity and balance the weight more evenly on both sides of the pendulum. This helped reduce the tendency of the pendulum to naturally lean in one direction, making it easier for the controller to maintain balance.
 
 ### 2.3 Software Design
 
